@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Kurumsal Mimari İnceleme Formu</title>
+<title>Sistem Mimarisi İnceleme Formu</title>
 <style>
   :root{
     --bg:#0f172a; --panel:#ffffff; --muted:#64748b; --line:#e2e8f0;
@@ -233,7 +233,7 @@
   <header class="app-header">
     <div class="logo">M</div>
     <div>
-      <h1>Kurumsal Mimari İnceleme Formu</h1>
+      <h1>Sistem Mimarisi İnceleme Formu</h1>
       <p>Önce katman katman sorular yanıtlanır, ardından topoloji çizilir ve PDF olarak iletilir.</p>
     </div>
     <div class="header-actions">
@@ -273,8 +273,10 @@ katman,baslik,ikon,aciklama,soru,tip,secenekler,kosul
 genel,Genel & Kapsam,📋,,
 genel,,,,"Uygulama hangi çalışma platformlarını destekliyor?",multi,"Fiziksel sunucu|Sanal sunucu (VM)|Konteyner|Kubernetes Cluster",
 genel,,,,"Uygulamada işlenen veri hangi düzenlemeler kapsamında?",multi,"BDDK|PCI-DSS|MASAK|KVKK|Kapsam dışı",
-genel,,,,"Ürünün lisans modeli nedir?",single,"Açık kaynak|Ticari (firma lisansı)|Abonelik / SaaS|Banka tarafından sağlanacak | Kullanıcı Bazlı | Resource Bazlı",
+genel,,,,"Ürünün lisans modeli nedir?",single,"Açık kaynak|Ticari (firma lisansı)|Abonelik / SaaS|Kurum tarafından sağlanacak | Kullanıcı Bazlı | Resource Bazlı",
 genel,,,,"Firma tarafında sunulan ürün destek/bakım modeli nedir?",single,"7x24|Mesai saatleri (8x5)|Best-effort|Belirsiz",
+genel,,,,"Ürünün telco ya da finans kuruluşu referansı var mı?",single,"Var|Yok",
+genel,,,,"Ürünün Türkiye'de desteği var mı?",single,"Var|Yok",
 uygulama,Uygulama & Entegrasyon,🧩,"Uygulamanın mimari özellikleri, dayanıklılığı, entegrasyonları ve dağıtım ihtiyaçları.","Uygulama hangi teknoloji / çalışma zamanını kullanıyor?",multi,"Java / Spring|.NET|Node.js|Python|Go|PHP|Diğer",
 uygulama,,,,"Uygulama konteyner (Kubernetes/OpenShift) olarak paketlenebiliyor mu?"
 uygulama,,,,"Uygulama yatay ölçeklenebilecek şekilde stateless çalışabiliyor mu?"
@@ -334,7 +336,7 @@ performans,Performans & Testler,⚡,"Kapasite beklentileri, performans hedefleri
 performans,,,,"Beklenen eşzamanlı kullanıcı / bağlantı sayısı nedir?",number,,
 performans,,,,"Performans/SLO hedefleri belirtildi mi? (response time, throughput, error rate)"
 performans,,,,"Yük testi yapıldı mı? Yapıldıysa açıklamaya giriniz."
-performans,,,,"Hangi performans testleri uygulanacak?",multi,"Baseline|Load|Stress|Spike|Soak",
+performans,,,,"Ürününüze hangi performans testleri uygulandı? (Sizler tarafından ya da başka firmalar tarafından)",multi,"Baseline|Load|Stress|Spike|Soak",
 performans,,,,"Zafiyet (vulnerability) taraması yapıldı mı?"
 performans,,,,"Sızma (penetrasyon) testi yapıldı mı?"
 performans,,,,"Yük ve güvenlik test sonuçları için rapor/kanıt dokümanları sağlanabilir mi?"
@@ -464,6 +466,13 @@ function save(silent){
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
   if(!silent) toast("Form kaydedildi");
 }
+// Yazım gibi sık tetiklenen olaylarda localStorage'a her tuşta yazmamak için geciktirilmiş kaydetme.
+let _saveTimer;
+function saveSoon(){ clearTimeout(_saveTimer); _saveTimer=setTimeout(()=>save(true), 400); }
+let _redrawTimer;
+function drawTopoSoon(){ clearTimeout(_redrawTimer); _redrawTimer=setTimeout(()=>{ if(typeof drawTopo==="function") drawTopo(); }, 150); }
+// Sekme kapanırken bekleyen değişiklikleri kesin olarak yaz.
+window.addEventListener("beforeunload",()=>{ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} });
 function qid(layer,i){ return layer.id+"-"+i; }
 function getAnswer(id){ return state.answers[id] || {value:null,note:""}; }
 
@@ -507,7 +516,7 @@ function renderStart(){
   screen.innerHTML = `
   <div class="card">
     <h2>Hoş geldiniz</h2>
-    <p class="subtitle">Bu form, uygulamanızın bankamız altyapısına uygunluğunu değerlendirmek için hazırlanmıştır.
+    <p class="subtitle">Bu form, uygulama altyapı bilgilerini tanımlamak amacıyla hazırlanmıştır.
       Lütfen önce firma bilgilerini girin, ardından her katmandaki soruları yanıtlayın, son olarak topolojinizi çizip PDF çıktısını e-posta ile iletin.</p>
     <div class="grid2">
       <div class="field"><label>Firma Adı *</label><input id="m_firma" value="${esc(m.firma)}" placeholder="Örn. ABC Yazılım A.Ş."></div>
@@ -526,7 +535,7 @@ function renderStart(){
     Verileriniz yalnızca bu tarayıcıda saklanır; sunucuya gönderilmez.</p>
   </div>`;
   ["firma","proje","iletisim","tarih"].forEach(k=>{
-    document.getElementById("m_"+k).addEventListener("input",e=>{ state.meta[k]=e.target.value; save(true); });
+    document.getElementById("m_"+k).addEventListener("input",e=>{ state.meta[k]=e.target.value; saveSoon(); });
   });
   document.getElementById("startNext").addEventListener("click",()=>{
     if(!state.meta.firma.trim() || !state.meta.proje.trim()){ toast("Lütfen firma ve proje adını girin"); return; }
@@ -618,13 +627,13 @@ function renderQuiz(){
     inp.addEventListener("input",e=>{
       const id=inp.getAttribute("data-val");
       const cur=getAnswer(id); cur.value=e.target.value;
-      state.answers[id]=cur; save(true); renderStepper();
+      state.answers[id]=cur; saveSoon(); renderStepper();
     });
   });
   screen.querySelectorAll("input[data-note]").forEach(inp=>{
     inp.addEventListener("input",e=>{
       const id = inp.getAttribute("data-note");
-      const cur = getAnswer(id); cur.note=e.target.value; state.answers[id]=cur; save(true);
+      const cur = getAnswer(id); cur.note=e.target.value; state.answers[id]=cur; saveSoon();
     });
   });
   document.getElementById("prevBtn").addEventListener("click",()=>{
@@ -937,7 +946,7 @@ function onNodePointerDown(e,id){
   const p=svgPoint(e,svg);
   drag={kind:"node", id, dx:p.x-n.x, dy:p.y-n.y, sx:e.clientX, sy:e.clientY, moved:false};
   svg.setPointerCapture(e.pointerId);
-  drawTopo();
+  updateSelection();
 }
 function onZonePointerDown(e,id){
   e.stopPropagation();
@@ -951,11 +960,48 @@ function onZonePointerDown(e,id){
     drag={kind:"zone", id, dx:p.x-z.x, dy:p.y-z.y, sx:e.clientX, sy:e.clientY, moved:false};
   }
   svg.setPointerCapture(e.pointerId);
-  drawTopo();
+  updateSelection();
 }
 function svgPoint(e,svg){
   const r=svg.getBoundingClientRect();
   return { x:(e.clientX-r.left)*(CANVAS_W/r.width), y:(e.clientY-r.top)*(CANVAS_H/r.height) };
+}
+// Sürükleme sırasında tüm SVG'yi yeniden çizmek yerine yalnızca taşınan öğeyi ve
+// ona bağlı çizgileri güncelle (performans için).
+function fastMoveNode(n){
+  const g=document.querySelector(`#nodesG [data-node="${n.id}"]`);
+  if(g) g.setAttribute("transform",`translate(${n.x},${n.y})`);
+  const linksG=document.getElementById("linksG"); if(!linksG) return;
+  state.topology.links.forEach(lk=>{
+    if(lk.from!==n.id && lk.to!==n.id) return;
+    const a=findNode(lk.from), b=findNode(lk.to); if(!a||!b) return;
+    const x1=a.x+NODE_W/2, y1=a.y+NODE_H/2, x2=b.x+NODE_W/2, y2=b.y+NODE_H/2;
+    linksG.querySelectorAll(`[data-link="${lk.id}"]`).forEach(line=>{
+      line.setAttribute("x1",x1); line.setAttribute("y1",y1);
+      line.setAttribute("x2",x2); line.setAttribute("y2",y2);
+    });
+  });
+}
+function fastMoveZone(z){
+  const g=document.querySelector(`#zonesG [data-zone="${z.id}"]`);
+  if(g) g.setAttribute("transform",`translate(${z.x},${z.y})`);
+}
+// Seçim vurgusunu tüm SVG'yi yeniden çizmeden hafifçe güncelle (tıklama = sürükleme çakışmasını önler).
+function updateSelection(){
+  const ng=document.getElementById("nodesG");
+  if(ng) ng.querySelectorAll(".node").forEach(g=>{
+    const r=g.querySelector(".node-rect");
+    if(r) r.classList.toggle("selected", g.getAttribute("data-node")===selectedId);
+  });
+  const zg=document.getElementById("zonesG");
+  if(zg) zg.querySelectorAll(".zone").forEach(g=>{
+    const r=g.querySelector(".zone-rect");
+    if(r) r.classList.toggle("selected", g.getAttribute("data-zone")===selectedId);
+  });
+  const lg=document.getElementById("linksG");
+  if(lg) lg.querySelectorAll(".link-line").forEach(l=>{
+    l.classList.toggle("selected", l.getAttribute("data-link")===selectedId);
+  });
 }
 document.addEventListener("pointermove",e=>{
   if(!drag) return; const svg=document.getElementById("svg"); if(!svg) return;
@@ -963,12 +1009,12 @@ document.addEventListener("pointermove",e=>{
   if(drag.kind==="zone"){
     const z=findZone(drag.id); if(!z) return;
     if(!drag.moved){
-      if(Math.abs(e.clientX-drag.sx)<5 && Math.abs(e.clientY-drag.sy)<5) return;
+      if(Math.hypot(e.clientX-drag.sx, e.clientY-drag.sy) < 7) return;
       drag.moved=true;
     }
     z.x=Math.max(0,Math.min(CANVAS_W-z.w, p.x-drag.dx));
     z.y=Math.max(0,Math.min(CANVAS_H-z.h, p.y-drag.dy));
-    drawTopo(); return;
+    fastMoveZone(z); return;
   }
   if(drag.kind==="zone-resize"){
     const z=findZone(drag.id); if(!z) return;
@@ -978,12 +1024,12 @@ document.addEventListener("pointermove",e=>{
   }
   const n=findNode(drag.id); if(!n) return;
   if(drag.kind==="node" && !drag.moved){
-    if(Math.abs(e.clientX-drag.sx)<5 && Math.abs(e.clientY-drag.sy)<5) return;
+    if(Math.hypot(e.clientX-drag.sx, e.clientY-drag.sy) < 7) return;
     drag.moved=true;
   }
   n.x=Math.max(0,Math.min(CANVAS_W-NODE_W, p.x-drag.dx));
   n.y=Math.max(0,Math.min(CANVAS_H-NODE_H, p.y-drag.dy));
-  drawTopo();
+  fastMoveNode(n);
 });
 document.addEventListener("pointerup",()=>{
   if(!drag) return;
@@ -991,7 +1037,7 @@ document.addEventListener("pointerup",()=>{
     if(drag.kind==="node"){ const id=drag.id; drag=null; openSpecModal(id); return; }
     if(drag.kind==="zone"){ const z=findZone(drag.id); if(z && z.kind==="cluster"){ const id=drag.id; drag=null; openSpecModal(id); return; } }
   }
-  drag=null; save(true);
+  drag=null; save(true); drawTopo();
 });
 
 function addLink(from,to){
@@ -1112,7 +1158,7 @@ const SPEC_SCHEMA = {
   ],
   ingress: [
     {k:"controller", label:"Controller / Ürün", type:"select", options:["Nginx Ingress","OpenShift Route","HAProxy","Traefik","Kong","Diğer"], full:true},
-    {k:"host", label:"Host / FQDN", type:"text", ph:"örn. app.banka.local", full:true},
+    {k:"host", label:"Host / FQDN", type:"text", ph:"örn. app.kurum.local", full:true},
     {k:"tls", label:"TLS / Sertifika", type:"select", options:["TLS","mTLS","Yok"]},
     {k:"path", label:"Path / Yönlendirme", type:"text", ph:"örn. /api"},
   ],
@@ -1129,7 +1175,7 @@ const SPEC_SCHEMA = {
     {k:"sso", label:"SSO (Tekil Oturum)", type:"select", options:["Evet","Hayır"]},
     {k:"mfa", label:"MFA / 2FA", type:"select", options:["Evet","Hayır"]},
     {k:"protocol", label:"Bağlantı / Protokol", type:"text", ph:"örn. LDAPS 636, SAML federation"},
-    {k:"directory", label:"Dizin / Domain", type:"text", ph:"örn. banka.local"},
+    {k:"directory", label:"Dizin / Domain", type:"text", ph:"örn. kurum.local"},
   ],
   db: [
     {k:"dbtype", label:"Veritabanı Türü", type:"select", options:["Oracle","MS SQL Server","PostgreSQL","MySQL / MariaDB","MongoDB","Diğer"]},
@@ -1250,7 +1296,7 @@ function openSpecModal(id){
       const k=inp.getAttribute("data-k"), v=inp.value;
       if(k==="__label"){ n.label=v; }
       else { n.spec=n.spec||{}; n.spec[k]=v; }
-      save(true); drawTopo();
+      saveSoon(); drawTopoSoon();
     };
     inp.addEventListener("input",apply);
     inp.addEventListener("change",apply);
